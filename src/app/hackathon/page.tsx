@@ -132,11 +132,20 @@ const handleRegister = (hackathon_id: string) => {
             searchQuery={searchQuery}
             onSearch={handleSearch}
             sortOption={sortOption}
-            onSortChange={setSortOption}
+            onSortChange={(val) => {
+              setSortOption(val);
+              setCurrentPage(1);
+            }}
             selectedCountry={selectedCountry}
-            onCountryChange={setSelectedCountry}
+            onCountryChange={(val) => {
+              setSelectedCountry(val);
+              setCurrentPage(1);
+            }}
             prizeFilter={prizeFilter}
-            onPrizeFilterChange={setPrizeFilter}
+            onPrizeFilterChange={(val) => {
+              setPrizeFilter(val);
+              setCurrentPage(1);
+            }}
             countries={countries}
             resultsCount={pagination.totalItems}
           />
