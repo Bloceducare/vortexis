@@ -193,7 +193,7 @@ const amount = formatCurrency(
         <Trophy className="w-6 h-6" /> 
       </motion.button>
     </>
-  ) : (isUpcoming || isActive) && (
+  ) : (isUpcoming || isActive) ? (
     <motion.button
       whileHover={{ scale: 1.02 }}
       whileTap={{ scale: 0.98 }}
@@ -209,6 +209,18 @@ const amount = formatCurrency(
       ) : (
         "Register Now"
       )}
+    </motion.button>
+  ) : (
+    <motion.button
+      whileHover={{ scale: 1.02 }}
+      whileTap={{ scale: 0.98 }}
+      onClick={(e) => {
+        e.stopPropagation();
+        handleNavigation(hackathon);
+      }}
+      className="w-full bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100 cursor-pointer py-3 rounded-xl font-bold hover:bg-gray-200 dark:hover:bg-gray-600 transition-all"
+    >
+      View Details
     </motion.button>
   )}
 </div>

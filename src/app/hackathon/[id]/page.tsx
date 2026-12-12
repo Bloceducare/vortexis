@@ -67,14 +67,26 @@ function Hack() {
         .replace(/\s+/g, "-")
     : "";
 
-  const { data: hackathonDet, isLoading: isDetLoading } =
-    getHackathonByName(hackathonSlug);
+  const isNumericParam = /^\d+$/.test(hackathonSlug);
 
   const activeHackathon = useHackathonStore((state) => state.activeHackathon);
-  const storeHackathonId = activeHackathon?.id;
+  const storeMatchesParam = Boolean(
+    activeHackathon &&
+      (String(activeHackathon.id) === hackathonSlug ||
+        slugify(activeHackathon.title || "") === hackathonSlug)
+  );
+  const resolvedIdForLookup = isNumericParam
+    ? hackathonSlug
+    : storeMatchesParam
+    ? String(activeHackathon?.id)
+    : "";
+
+  const { data: hackathonDet, isLoading: isDetLoading } = getHackathonByName(
+    isNumericParam ? "" : hackathonSlug
+  );
 
   const { data: hackathonData, isLoading: isIdLoading } = getHackathonById(
-    storeHackathonId as string
+    resolvedIdForLookup
   );
 
   const hackathonDetail =
@@ -109,7 +121,7 @@ function Hack() {
     null;
 
   const targetHackathonId =
-    storeHackathonId || hackathonDetail?.id || hackathonDet?.hackathon?.id;
+    resolvedIdForLookup || hackathonDetail?.id || hackathonDet?.hackathon?.id;
 
   const { hackathons, addHackathon } = useUserHackathonsStore();
 
@@ -118,7 +130,16 @@ function Hack() {
       hackathons.some((h) => Number(h?.id) === Number(targetHackathonId))
   );
 
+  const isEnded = useMemo(() => {
+    if (!hackathonDetail?.end_date) return false;
+    const end = new Date(hackathonDetail.end_date);
+    // Treat end_date as inclusive through end of that calendar day
+    end.setHours(23, 59, 59, 999);
+    return end.getTime() < Date.now();
+  }, [hackathonDetail?.end_date]);
+
   const isDeadlinePassed = useMemo(() => {
+    if (isEnded) return true;
     const deadlineStr =
       hackathonDetail?.submission_deadline ||
       hackathonDetail?.end_date ||
@@ -126,6 +147,7 @@ function Hack() {
     if (!deadlineStr) return false;
     return new Date(deadlineStr).getTime() < Date.now();
   }, [
+    isEnded,
     hackathonDetail?.submission_deadline,
     hackathonDetail?.end_date,
     hackathonDetail?.start_date,
@@ -208,7 +230,7 @@ function Hack() {
     });
   };
 
-  const isLoading = isDetLoading && isIdLoading && !hackathonDetail;
+  const isLoading = (isDetLoading || isIdLoading) && !hackathonDetail;
 
   if (isLoading) {
     return (
@@ -323,7 +345,11 @@ function Hack() {
                           : "bg-emerald-500 animate-pulse"
                       }`}
                     />
-                    {isDeadlinePassed ? "Registration Closed" : "Live & Active"}
+                    {isEnded
+                      ? "Ended"
+                      : isDeadlinePassed
+                      ? "Registration Closed"
+                      : "Live & Active"}
                   </span>
 
                   {/* Format Badge */}
@@ -410,6 +436,11 @@ function Hack() {
                   <>
                     <ArrowRight className="w-4 h-4" />
                     View Workspace
+                  </>
+                ) : isEnded ? (
+                  <>
+                    <Trophy className="w-4 h-4" />
+                    Hackathon Ended
                   </>
                 ) : isDeadlinePassed ? (
                   <>
@@ -577,18 +608,36 @@ function Hack() {
                       <div className="space-y-1">
                         <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
                           <Sparkles className="w-5 h-5 text-indigo-500" />
-                          Ready to build the future of Web3?
+                          {isEnded
+                            ? "This hackathon has concluded"
+                            : "Ready to build the future of Web3?"}
                         </h3>
                         <p className="text-sm text-gray-600 dark:text-gray-400">
-                          Form a team, build an MVP, and pitch directly to ecosystem judges.
+                          {isEnded
+                            ? "Explore the final leaderboard, winning projects, and hackathon details."
+                            : "Form a team, build an MVP, and pitch directly to ecosystem judges."}
                         </p>
                       </div>
-                      <button
-                        onClick={onRegister}
-                        className="px-6 py-2.5 rounded-xl bg-[#605DEC] hover:bg-[#5046d8] text-white text-sm font-semibold transition-all shadow-md shrink-0 cursor-pointer"
-                      >
-                        {isRegisteredState ? "Go to Workspace" : "Join Now"}
-                      </button>
+                      {isEnded && !isRegisteredState ? (
+                        <button
+                          onClick={() => setActiveTab("leaderboard")}
+                          className="px-6 py-2.5 rounded-xl bg-[#605DEC] hover:bg-[#5046d8] text-white text-sm font-semibold transition-all shadow-md shrink-0 cursor-pointer"
+                        >
+                          View Leaderboard
+                        </button>
+                      ) : (
+                        <button
+                          onClick={onRegister}
+                          disabled={isDeadlinePassed && !isRegisteredState}
+                          className="px-6 py-2.5 rounded-xl bg-[#605DEC] hover:bg-[#5046d8] disabled:bg-gray-300 dark:disabled:bg-gray-800 disabled:text-gray-500 disabled:cursor-not-allowed text-white text-sm font-semibold transition-all shadow-md shrink-0 cursor-pointer"
+                        >
+                          {isRegisteredState
+                            ? "Go to Workspace"
+                            : isDeadlinePassed
+                            ? "Registration Closed"
+                            : "Join Now"}
+                        </button>
+                      )}
                     </div>
                   </div>
                 </motion.div>
@@ -766,7 +815,7 @@ function Hack() {
                   className="space-y-8"
                 >
                   <HackathonLeaderboard
-                    hackathonId={hackathonDetail?.id || storeHackathonId || ""}
+                    hackathonId={hackathonDetail?.id || resolvedIdForLookup || ""}
                     approvedOnly={true}
                   />
                 
@@ -791,7 +840,11 @@ function Hack() {
                       }`}
                     />
                     <h4 className="text-lg font-bold text-gray-900 dark:text-white">
-                      {isDeadlinePassed ? "Deadline Passed" : countdown || "Open for Registration"}
+                      {isEnded
+                        ? "Hackathon Ended"
+                        : isDeadlinePassed
+                        ? "Deadline Passed"
+                        : countdown || "Open for Registration"}
                     </h4>
                   </div>
                 </div>
@@ -825,6 +878,11 @@ function Hack() {
                     <>
                       <ArrowRight className="w-4 h-4" />
                       View Dashboard
+                    </>
+                  ) : isEnded ? (
+                    <>
+                      <Trophy className="w-4 h-4" />
+                      Hackathon has ended
                     </>
                   ) : isDeadlinePassed ? (
                     <>
